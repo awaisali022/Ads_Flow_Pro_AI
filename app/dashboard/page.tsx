@@ -7,26 +7,43 @@ import { AdCard } from '@/components/AdCard'
 import { AdForm } from '@/components/AdForm'
 import { useToastStore } from '@/components/Toast'
 import { Ad } from '@/types'
+import { useRouter } from 'next/navigation'
 
 export default function Dashboard() {
   const [user, setUser] = useState<any>(null)
+  const [authLoading, setAuthLoading] = useState(true)
   const { ads, loading, fetchAds, createAd, updateAd, deleteAd, subscribeToAds } = useAdsStore()
   const { addToast } = useToastStore()
   const [showForm, setShowForm] = useState(false)
   const [editingAd, setEditingAd] = useState<Ad | null>(null)
+  const router = useRouter()
 
   useEffect(() => {
     const getUser = async () => {
       const { data: { user } } = await supabase.auth.getUser()
       setUser(user)
-      if (user) {
-        await fetchAds(user.id)
-        const unsubscribe = subscribeToAds(user.id)
-        return unsubscribe
+      if (!user) {
+        setAuthLoading(false)
+        router.push('/auth/login')
+        return
       }
+
+      await fetchAds(user.id)
+      const unsubscribe = subscribeToAds(user.id)
+      setAuthLoading(false)
+      return unsubscribe
     }
-    getUser()
-  }, [fetchAds, subscribeToAds])
+
+    let cleanup: (() => void) | undefined
+
+    getUser().then((unsubscribe) => {
+      cleanup = unsubscribe
+    })
+
+    return () => {
+      cleanup?.()
+    }
+  }, [fetchAds, router, subscribeToAds])
 
   const handleUpdateAd = async (adData: Omit<Ad, 'id' | 'created_at' | 'updated_at' | 'user_id'>) => {
     try {
@@ -58,6 +75,14 @@ export default function Dashboard() {
     } catch (error) {
       addToast('Failed to delete ad', 'error')
     }
+  }
+
+  if (authLoading || !user) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-primary-900 via-primary-800 to-secondary-900 flex items-center justify-center">
+        <p className="text-lg text-white">{loading ? 'Loading dashboard...' : 'Checking account...'}</p>
+      </div>
+    )
   }
 
   const userAds = ads.filter(ad => ad.user_id === user.id)

@@ -10,6 +10,7 @@ export default function Register() {
   const [password, setPassword] = useState('')
   const [passwordStrength, setPasswordStrength] = useState(0)
   const [loading, setLoading] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
   const router = useRouter()
 
   const calculatePasswordStrength = (password: string) => {
@@ -25,22 +26,60 @@ export default function Register() {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-    })
-    if (error) alert(error.message)
-    else {
-      // Insert user profile
-      await supabase.from('users').insert({
-        id: data.user?.id,
-        name,
-        email,
-        role: 'client',
+    setErrorMessage('')
+
+    try {
+      const normalizedEmail = email.trim().toLowerCase()
+
+      // If the account already exists, log the user in instead of forcing another registration.
+      const { data: loginData, error: loginError } = await supabase.auth.signInWithPassword({
+        email: normalizedEmail,
+        password,
       })
-      router.push('/dashboard')
+
+      if (!loginError && loginData.user) {
+        router.push('/dashboard')
+        return
+      }
+
+      const { data, error } = await supabase.auth.signUp({
+        email: normalizedEmail,
+        password,
+        options: {
+          data: {
+            name,
+          },
+        },
+      })
+
+      if (error) {
+        setErrorMessage(error.message)
+        return
+      }
+
+      if (data.user?.id) {
+        await supabase.from('users').upsert({
+          id: data.user.id,
+          name,
+          email: normalizedEmail,
+          role: 'client',
+        })
+      }
+
+      if (data.session) {
+        router.push('/dashboard')
+        return
+      }
+
+      setErrorMessage('Account created. Ab login page se sign in karein.')
+      router.push('/auth/login')
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Register karte waqt network error aaya.'
+      )
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }
 
   return (
@@ -101,6 +140,11 @@ export default function Register() {
                   : 'Strong'}
               </p>
             </div>
+          )}
+          {errorMessage && (
+            <p className="rounded-lg border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm text-red-100">
+              {errorMessage}
+            </p>
           )}
           <button
             type="submit"

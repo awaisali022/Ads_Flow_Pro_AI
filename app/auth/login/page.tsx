@@ -8,18 +8,33 @@ export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
   const router = useRouter()
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    })
-    if (error) alert(error.message)
-    else router.push('/dashboard')
-    setLoading(false)
+    setErrorMessage('')
+
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      })
+
+      if (error) {
+        setErrorMessage(error.message)
+        return
+      }
+
+      router.push('/dashboard')
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Login karte waqt network error aaya.'
+      )
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -43,6 +58,11 @@ export default function Login() {
             className="w-full px-4 py-2 rounded-lg bg-white/20 text-white placeholder-primary-200"
             required
           />
+          {errorMessage && (
+            <p className="rounded-lg border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm text-red-100">
+              {errorMessage}
+            </p>
+          )}
           <button
             type="submit"
             disabled={loading}
