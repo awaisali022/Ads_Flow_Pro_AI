@@ -4,8 +4,53 @@
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.3+-38B2AC?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com/)
 [![Supabase](https://img.shields.io/badge/Supabase-Database-3ECF8E?style=for-the-badge&logo=supabase)](https://supabase.com/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178C6?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-🚀-FF4B4B?style=for-the-badge)](https://ads-flow-pro-chi.vercel.app/)
 
 **AdFlow Pro** is a state-of-the-art, AI-enhanced global marketplace for advertisements. Designed with a premium dark-mode aesthetic and a robust role-based access control (RBAC) system, it provides a seamless experience for buyers, sellers, and moderators alike.
+
+---
+
+## 🔗 Live Experience
+Experience the platform live: **[https://ads-flow-pro-chi.vercel.app/](https://ads-flow-pro-chi.vercel.app/)**
+
+---
+
+## 🔄 Project Workflow
+
+```mermaid
+graph TD
+    A[User Sign Up] --> B{Role?}
+    B -- Client/Seller --> C[Create Ad Listing]
+    C --> D[Status: Pending]
+    D --> E[Moderator Review]
+    E -- Rejected --> F[Update/Fix Ad]
+    F --> D
+    E -- Approved --> G[Status: Published]
+    G --> H[Visible in Marketplace]
+    H --> I[Direct Purchase/Favorite]
+    
+    B -- Moderator/Admin --> E
+```
+
+---
+
+## 🏗️ System Architecture
+
+```mermaid
+graph LR
+    User((User)) <--> NextJS[Next.js 14 Frontend]
+    NextJS <--> SupabaseAuth[Supabase Auth]
+    NextJS <--> SupabaseDB[(PostgreSQL DB)]
+    NextJS <--> SupabaseStorage[Supabase Storage]
+    NextJS <--> Realtime[Real-time Sync]
+    
+    subgraph Cloud
+        SupabaseAuth
+        SupabaseDB
+        SupabaseStorage
+        Realtime
+    end
+```
 
 ---
 
@@ -80,6 +125,39 @@ Ads_Flow_Pro/
 ├── stores/               # Zustand state stores
 ├── types/                # TypeScript interfaces
 └── schema.sql            # Database schema & RLS policies
+```
+
+## 📊 Database Entity Relationship
+```mermaid
+erDiagram
+    USERS ||--o{ ADS : "creates"
+    USERS ||--o{ FAVORITES : "saves"
+    ADS ||--o{ FAVORITES : "is favorited"
+    
+    USERS {
+        uuid id PK
+        string name
+        string email
+        string role
+        timestamp created_at
+    }
+    
+    ADS {
+        uuid id PK
+        string title
+        string category
+        string city
+        decimal price
+        string status
+        uuid user_id FK
+    }
+    
+    FAVORITES {
+        uuid id PK
+        uuid user_id FK
+        uuid ad_id FK
+        timestamp created_at
+    }
 ```
 
 ---
