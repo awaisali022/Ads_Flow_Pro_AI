@@ -88,8 +88,9 @@ export function AdForm({ onSubmit, onClose, initialData, isGenerating = false }:
         image: formData.image.trim(),
         status: initialData?.status || 'pending'
       })
-    } catch (error) {
+    } catch (error: any) {
       console.error('Form submission error:', error)
+      throw error // Pass the error up to the parent
     } finally {
       setIsSubmitting(false)
     }

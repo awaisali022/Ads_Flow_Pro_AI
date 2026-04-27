@@ -2,16 +2,23 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { Ad } from '@/types'
-import { MapPinIcon, TagIcon, ClockIcon } from '@heroicons/react/24/outline'
+import { MapPinIcon, TagIcon, ClockIcon, HeartIcon } from '@heroicons/react/24/outline'
+import { HeartIcon as HeartIconSolid } from '@heroicons/react/24/solid'
+import { useAdsStore } from '@/stores/adsStore'
+import { useEffect } from 'react'
 
 interface AdCardProps {
   ad: Ad
+  currentUser?: any
   showActions?: boolean
   onEdit?: () => void
   onDelete?: () => void
 }
 
-export function AdCard({ ad, showActions = false, onEdit, onDelete }: AdCardProps) {
+export function AdCard({ ad, currentUser, showActions = false, onEdit, onDelete }: AdCardProps) {
+  const { favorites, toggleFavorite, fetchFavorites } = useAdsStore()
+  const isFavorite = favorites.includes(ad.id)
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'approved':
@@ -27,15 +34,39 @@ export function AdCard({ ad, showActions = false, onEdit, onDelete }: AdCardProp
     }
   }
 
+  const handleToggleFavorite = async (e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    try {
+      await toggleFavorite(ad.id)
+    } catch (error) {
+      console.error(error)
+    }
+  }
+
   return (
     <motion.div
-      className="glass-card group cursor-pointer overflow-hidden"
+      className="glass-card group cursor-pointer overflow-hidden relative"
       whileHover={{ y: -8, scale: 1.02 }}
       whileTap={{ scale: 0.98 }}
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
     >
+      {/* Favorite Button */}
+      {currentUser && (
+        <button
+          onClick={handleToggleFavorite}
+          className="absolute top-4 left-4 z-10 p-2 rounded-full bg-black/20 backdrop-blur-md border border-white/10 hover:bg-black/40 transition-colors"
+        >
+          {isFavorite ? (
+            <HeartIconSolid className="w-5 h-5 text-red-500" />
+          ) : (
+            <HeartIcon className="w-5 h-5 text-white" />
+          )}
+        </button>
+      )}
+
       {/* Image Container */}
       <div className="relative overflow-hidden">
         <div className="aspect-video relative">
@@ -51,17 +82,6 @@ export function AdCard({ ad, showActions = false, onEdit, onDelete }: AdCardProp
           <div className={`absolute top-3 right-3 px-3 py-1 rounded-full text-xs font-medium border backdrop-blur-sm ${getStatusColor(ad.status)}`}>
             {ad.status.charAt(0).toUpperCase() + ad.status.slice(1)}
           </div>
-
-          {/* Hover Overlay */}
-          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-300 flex items-center justify-center">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.8 }}
-              whileHover={{ opacity: 1, scale: 1 }}
-              className="bg-white/10 backdrop-blur-sm rounded-full p-3"
-            >
-              <TagIcon className="w-6 h-6 text-white" />
-            </motion.div>
-          </div>
         </div>
       </div>
 
@@ -72,7 +92,7 @@ export function AdCard({ ad, showActions = false, onEdit, onDelete }: AdCardProp
             {ad.title}
           </h3>
           <div className="text-right ml-4">
-            <p className="text-2xl font-bold text-gradient">${ad.price}</p>
+            <p className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-primary-400 to-secondary-400">${ad.price}</p>
           </div>
         </div>
 
@@ -98,13 +118,40 @@ export function AdCard({ ad, showActions = false, onEdit, onDelete }: AdCardProp
         </p>
 
         {/* Actions */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between mt-auto">
           <Link
             href={`/ad/${ad.id}`}
-            className="btn-primary text-sm px-4 py-2"
+            className="bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl text-sm transition-all border border-white/10"
           >
-            View Details
+            Details
           </Link>
+
+          {!showActions && currentUser && currentUser.id === ad.user_id && (
+            <Link
+              href="/dashboard"
+              className="bg-primary-500/20 hover:bg-primary-500/30 text-primary-400 px-4 py-2 rounded-xl text-sm border border-primary-500/30 transition-all"
+            >
+              Manage
+            </Link>
+          )}
+
+          {!showActions && currentUser && currentUser.id !== ad.user_id && (
+            <Link
+              href={`/payment/${ad.id}`}
+              className="bg-secondary-500 hover:bg-secondary-600 text-white px-4 py-2 rounded-xl text-sm font-medium transition-all"
+            >
+              Buy Now
+            </Link>
+          )}
+
+          {!showActions && !currentUser && (
+            <Link
+              href="/auth/login"
+              className="bg-white/5 hover:bg-white/10 text-white/70 px-4 py-2 rounded-xl text-sm transition-all border border-white/10"
+            >
+              Login to Buy
+            </Link>
+          )}
 
           {showActions && (
             <div className="flex space-x-2">
@@ -114,7 +161,7 @@ export function AdCard({ ad, showActions = false, onEdit, onDelete }: AdCardProp
                     e.preventDefault()
                     onEdit()
                   }}
-                  className="btn-secondary text-sm px-3 py-2"
+                  className="bg-white/10 hover:bg-white/20 text-white px-3 py-2 rounded-xl text-sm border border-white/10 transition-all"
                 >
                   Edit
                 </button>
@@ -125,7 +172,7 @@ export function AdCard({ ad, showActions = false, onEdit, onDelete }: AdCardProp
                     e.preventDefault()
                     onDelete()
                   }}
-                  className="bg-red-500/20 hover:bg-red-500/30 text-red-400 hover:text-red-300 border border-red-500/30 px-3 py-2 rounded-lg text-sm font-medium transition-colors"
+                  className="bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30 px-3 py-2 rounded-xl text-sm transition-all"
                 >
                   Delete
                 </button>

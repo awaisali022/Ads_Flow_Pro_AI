@@ -4,8 +4,13 @@ import { Ad } from '@/types'
 
 interface AdsState {
   ads: Ad[]
+  favorites: string[]
+  totalAdsCount: number
+  totalUsersCount: number
   loading: boolean
   fetchAds: (userId?: string, isAdmin?: boolean) => Promise<void>
+  fetchFavorites: () => Promise<void>
+  toggleFavorite: (adId: string) => Promise<void>
   subscribeToAds: (userId?: string, isAdmin?: boolean) => () => void
   createAd: (ad: Omit<Ad, 'id' | 'created_at' | 'updated_at' | 'user_id'>) => Promise<void>
   updateAd: (id: string, updates: Partial<Ad>) => Promise<void>
@@ -17,6 +22,9 @@ interface AdsState {
 
 export const useAdsStore = create<AdsState>((set, get) => ({
   ads: [],
+  favorites: [],
+  totalAdsCount: 0,
+  totalUsersCount: 0,
   loading: false,
 
   fetchAds: async (userId, isAdmin) => {
@@ -35,7 +43,67 @@ export const useAdsStore = create<AdsState>((set, get) => ({
 
     const { data, error } = await query
     if (error) throw error
-    set({ ads: data || [], loading: false })
+
+    // Fetch total ads count
+    const { count: adsCount } = await supabase
+      .from('ads')
+      .select('*', { count: 'exact', head: true })
+    
+    // Fetch total users count (only if admin)
+    let usersCount = 0
+    if (isAdmin) {
+      const { count } = await supabase
+        .from('users')
+        .select('*', { count: 'exact', head: true })
+      usersCount = count || 0
+    }
+
+    set({ 
+      ads: data || [], 
+      totalAdsCount: adsCount || 0,
+      totalUsersCount: usersCount,
+      loading: false 
+    })
+  },
+
+  fetchFavorites: async () => {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return
+
+    const { data, error } = await supabase
+      .from('favorites')
+      .select('ad_id')
+      .eq('user_id', user.id)
+
+    if (error) {
+      console.error('Error fetching favorites:', error)
+      return
+    }
+
+    set({ favorites: data.map(f => f.ad_id) })
+  },
+
+  toggleFavorite: async (adId) => {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) throw new Error('Must be logged in to favorite ads')
+
+    const isFavorite = get().favorites.includes(adId)
+
+    if (isFavorite) {
+      const { error } = await supabase
+        .from('favorites')
+        .delete()
+        .eq('user_id', user.id)
+        .eq('ad_id', adId)
+      if (error) throw error
+      set(state => ({ favorites: state.favorites.filter(id => id !== adId) }))
+    } else {
+      const { error } = await supabase
+        .from('favorites')
+        .insert({ user_id: user.id, ad_id: adId })
+      if (error) throw error
+      set(state => ({ favorites: [...state.favorites, adId] }))
+    }
   },
 
   createAd: async (ad) => {
@@ -135,8 +203,9 @@ export const useAdsStore = create<AdsState>((set, get) => ({
   },
 
   subscribeToAds: (userId, isAdmin) => {
+    const channelId = `ads_changes_${Math.random().toString(36).substring(7)}`
     const channel = supabase
-      .channel('ads_changes')
+      .channel(channelId)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'ads' }, (payload) => {
         console.log('Change received!', payload)
         // Refetch ads on any change

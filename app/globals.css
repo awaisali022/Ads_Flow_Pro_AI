@@ -334,6 +334,12 @@ body {
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
 
+/* Fix for select options visibility */
+select.form-input option {
+  background-color: rgb(var(--bg-secondary));
+  color: white;
+}
+
 .form-input::placeholder {
   color: rgb(var(--text-muted));
 }
