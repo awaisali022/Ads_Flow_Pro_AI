@@ -170,7 +170,7 @@ erDiagram
 
 ### 2. Installation
 ```bash
-git clone https://github.com/awaisali022/Ads_Flow_Pro.git
+git clone https://github.com/awaisali022/Ads_Flow_Pro_AI.git
 cd Ads_Flow_Pro
 npm install
 ```
